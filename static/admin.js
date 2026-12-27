@@ -432,26 +432,30 @@ function renderUsers() {
     const row = document.createElement("div");
     row.className = "user-row";
     const self = user.username === currentUser.username;
+    const isInitial = !!user.is_initial;
+    const locked = isInitial ? ` title="${t("initialAdminTip")}"` : "";
     row.innerHTML = `
       <div class="user-row-info">
         <span class="user-name ${user.banned ? "banned-name" : ""}">${escapeHtml(user.username)}</span>
         <span class="role-badge ${user.role === "admin" ? "admin" : ""}">${user.role === "admin" ? t("adminRole") : t("user")}</span>
+        ${isInitial ? `<span class="initial-badge" title="${t("initialAdminTip")}">★ ${t("initialAdminBadge")}</span>` : ""}
         ${user.banned ? `<span class="banned-badge">${t("bannedBadge")}</span>` : ""}
         <span class="user-date">${formatTime(user.created_at)}</span>
       </div>
-      <div class="user-row-actions">
-        <button class="btn btn-ghost rename-btn" type="button">${t("rename")}</button>
-        <button class="btn btn-ghost role-btn ${user.role === "admin" && self ? "disabled" : ""}" type="button"
-          ${user.role === "admin" && self ? "disabled" : ""} title="${user.role === "admin" ? t("setUser") : t("setAdmin")}">
+      <div class="user-row-actions"${locked}>
+        <button class="btn btn-ghost rename-btn ${isInitial ? "disabled" : ""}" type="button" ${isInitial ? "disabled" : ""}>${t("rename")}</button>
+        <button class="btn btn-ghost role-btn ${(user.role === "admin" && self) || isInitial ? "disabled" : ""}" type="button"
+          ${(user.role === "admin" && self) || isInitial ? "disabled" : ""} title="${user.role === "admin" ? t("setUser") : t("setAdmin")}">
           ${user.role === "admin" ? t("setUser") : t("setAdmin")}
         </button>
-        <button class="btn btn-ghost ban-btn ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
+        <button class="btn btn-ghost ban-btn ${self || isInitial ? "disabled" : ""}" type="button" ${self || isInitial ? "disabled" : ""}>
           ${user.banned ? t("unban") : t("ban")}
         </button>
-        <button class="btn btn-danger delete-btn ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
+        <button class="btn btn-danger delete-btn ${self || isInitial ? "disabled" : ""}" type="button" ${self || isInitial ? "disabled" : ""}>
           ${self ? t("currentAccount") : t("delete")}
         </button>
       </div>`;
+    if (!isInitial) {
     row.querySelector(".rename-btn").onclick = async () => {
       const input = prompt(t("renamePrompt"), user.username);
       if (input === null) return;
@@ -470,7 +474,7 @@ function renderUsers() {
         showToast(res.data.detail || t("renameFailed"));
       }
     };
-    const canChangeRole = !(user.role === "admin" && self);
+    const canChangeRole = !(user.role === "admin" && self) && !isInitial;
     if (canChangeRole) {
       row.querySelector(".role-btn").onclick = async () => {
         const nextRole = user.role === "admin" ? "user" : "admin";
@@ -488,7 +492,7 @@ function renderUsers() {
         }
       };
     }
-    if (!self) {
+    if (!self && !isInitial) {
       const banBtn = row.querySelector(".ban-btn");
       banBtn.onclick = async () => {
         const nextBanned = !user.banned;
@@ -512,6 +516,7 @@ function renderUsers() {
         loadUsers();
         loadSites();
       };
+    }
     }
     list.appendChild(row);
   });
