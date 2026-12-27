@@ -81,6 +81,8 @@ SESSION_TTL = 7 * 24 * 3600
 # 初始管理员账号：可用环境变量覆盖，首次启动时自动创建
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+# 演示模式默认关闭，可用环境变量 DEMO=true 开启（开启后仅管理员可上传文件）
+DEMO_DEFAULT = os.environ.get("DEMO", "").strip().lower() in ("1", "true", "yes", "on")
 
 app = FastAPI(title="Deployly", docs_url=None, redoc_url=None)
 
@@ -143,9 +145,12 @@ def brand_public():
 
 
 def load_settings():
-    """站点设置：allow_registration 默认为关闭。"""
+    """站点设置：allow_registration、demo 均默认为关闭。"""
     cfg = load_json(SETTINGS_FILE, {}) or {}
-    return {"allow_registration": bool(cfg.get("allow_registration", False))}
+    return {
+        "allow_registration": bool(cfg.get("allow_registration", False)),
+        "demo": bool(cfg.get("demo", DEMO_DEFAULT)),
+    }
 
 
 def save_settings(cfg):
@@ -239,6 +244,14 @@ def require_admin(request: Request):
     user = require_user(request)
     if user["role"] != "admin":
         raise HTTPException(403, "需要管理员权限")
+    return user
+
+
+def require_uploader(request: Request):
+    """上传文件权限：演示模式开启时仅管理员可上传。"""
+    user = require_user(request)
+    if load_settings()["demo"] and user["role"] != "admin":
+        raise HTTPException(403, "演示模式下仅管理员可上传文件")
     return user
 
 
@@ -572,6 +585,18 @@ def set_registration(
     return cfg
 
 
+@app.put("/api/settings/demo")
+def set_demo(
+    demo: bool = Form(...),
+    admin=Depends(require_admin),
+):
+    """管理员开启/关闭演示模式（开启时仅管理员可上传文件）。"""
+    cfg = load_settings()
+    cfg["demo"] = bool(demo)
+    save_settings(cfg)
+    return cfg
+
+
 @app.post("/api/register")
 def register(username: str = Form(...), password: str = Form(...)):
     """自行注册：仅在开关打开时可用，新账号固定为普通用户。"""
@@ -872,7 +897,7 @@ async def upload(
     name: str = Form(""),
     description: str = Form(""),
     topic: str = Form(""),
-    user=Depends(require_user),
+    user=Depends(require_uploader),
 ):
     payload = await file.read()
     if not payload:
@@ -975,6 +1000,8 @@ async def update_site(
         entry["topic"] = normalize_topic(topic)
 
     if file is not None:
+        if load_settings()["demo"] and user["role"] != "admin":
+            raise HTTPException(403, "演示模式下仅管理员可上传文件")
         payload = await file.read()
         if not payload:
             raise HTTPException(400, "文件为空")

@@ -79,6 +79,8 @@ async function initUser() {
   updateUserChip();
   $("adminLink").hidden = data.role !== "admin";
 
+  loadDemoSettings();
+
   $("logoutBtn").onclick = async () => {
     await fetch("/api/logout", { method: "POST" });
     location.replace("/login");
@@ -86,6 +88,17 @@ async function initUser() {
 
   loadSites();
   loadInvites();
+}
+
+// ---------- 演示模式（仅管理员可上传） ----------
+let demoMode = false;
+async function loadDemoSettings() {
+  const { ok, data } = await api("/api/settings");
+  if (!ok) return;
+  demoMode = !!data.demo;
+  const readOnly = demoMode && currentUser && currentUser.role !== "admin";
+  $("dropzone").hidden = readOnly;
+  $("demoNotice").hidden = !readOnly;
 }
 
 // ---------- 上传 ----------
