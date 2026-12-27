@@ -72,6 +72,26 @@
       </div>
     </section>
 
+    <section class="admin-panel" id="demoPanel">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="demoTitle">演示模式</h2>
+          <p data-i18n="demoDesc">开启后仅管理员可上传文件，普通用户仍可浏览与编辑已有站点。默认关闭。</p>
+        </div>
+      </div>
+      <div class="panel settings-panel">
+        <label class="setting-row">
+          <span class="setting-info">
+            <span class="setting-name" data-i18n="demoMode">启用演示模式</span>
+            <span class="setting-hint" data-i18n="demoModeHint">仅管理员可上传新项目与替换站点文件</span>
+          </span>
+          <input type="checkbox" id="demoMode" class="toggle-input" />
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
+        <div class="form-msg" id="demoMsg"></div>
+      </div>
+    </section>
+
     <section class="admin-panel" id="brandPanel">
       <div class="section-head">
         <div>

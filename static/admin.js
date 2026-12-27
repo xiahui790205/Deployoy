@@ -85,6 +85,7 @@ async function initUser() {
   loadUsers();
   loadBrand();
   loadRegistration();
+  loadDemo();
   Topics.load();
 }
 
@@ -105,6 +106,31 @@ $("allowRegistration").addEventListener("change", async (event) => {
   if (res.ok) {
     msg.className = "form-msg ok";
     msg.textContent = value ? t("registrationEnabled") : t("registrationDisabled");
+    showToast(msg.textContent);
+  } else {
+    event.target.checked = !value;
+    msg.className = "form-msg err";
+    msg.textContent = res.data.detail || t("banFailed");
+  }
+});
+
+// ---------- 演示模式设置 ----------
+async function loadDemo() {
+  const { ok, data } = await api("/api/settings");
+  if (!ok) return;
+  $("demoMode").checked = !!data.demo;
+}
+
+$("demoMode").addEventListener("change", async (event) => {
+  const msg = $("demoMsg");
+  msg.textContent = "";
+  const value = event.target.checked;
+  const form = new FormData();
+  form.append("demo", value ? "true" : "false");
+  const res = await api("/api/settings/demo", { method: "PUT", body: form });
+  if (res.ok) {
+    msg.className = "form-msg ok";
+    msg.textContent = value ? t("demoEnabled") : t("demoDisabled");
     showToast(msg.textContent);
   } else {
     event.target.checked = !value;

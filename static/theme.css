@@ -53,6 +53,7 @@ html[data-theme="light"] .result { background: rgba(31, 170, 115, 0.08); border-
 html[data-theme="light"] .result-icon { background: rgba(31, 170, 115, 0.16); }
 html[data-theme="light"] .result-url { color: #12855c; }
 html[data-theme="light"] .error { background: rgba(224, 72, 95, 0.08); border-color: rgba(224, 72, 95, 0.3); color: #b83248; }
+html[data-theme="light"] .demo-notice { background: rgba(85, 102, 238, 0.08); border-color: rgba(85, 102, 238, 0.28); color: #3b4bb0; }
 
 /* 卡片 / 缩略图 */
 html[data-theme="light"] .card { background: var(--panel-solid); border-color: var(--border); }
