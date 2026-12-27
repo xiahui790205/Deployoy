@@ -501,6 +501,7 @@ def list_users(admin=Depends(require_admin)):
             "role": u["role"],
             "created_at": u.get("created_at", ""),
             "banned": bool(u.get("banned", False)),
+            "is_initial": u["username"] == ADMIN_USERNAME,
         }
         for u in users
     ]
@@ -609,6 +610,8 @@ def rename_user(
     admin=Depends(require_admin),
 ):
     """管理员修改用户名，并同步会话、站点归属/协作与邀请中的引用。"""
+    if username == ADMIN_USERNAME:
+        raise HTTPException(400, "不能修改初始管理员的用户名")
     new_username = new_username.strip()
     if not 1 <= len(new_username) <= 32:
         raise HTTPException(400, "用户名长度需在 1-32 位之间")
@@ -678,6 +681,10 @@ def update_user_role(
     if not target:
         raise HTTPException(404, "用户不存在")
 
+    # 初始管理员受永久保护，不能被降级
+    if username == ADMIN_USERNAME and role == "user":
+        raise HTTPException(400, "不能降级初始管理员")
+
     # 降级管理员时，必须保证至少还剩一个管理员
     if target["role"] == "admin" and role == "user":
         admin_count = sum(1 for u in users if u["role"] == "admin")
@@ -701,6 +708,8 @@ def ban_user(
     """管理员封号/解封。封号时清除该用户所有会话，立即下线。"""
     if username == admin["username"]:
         raise HTTPException(400, "不能封号当前登录的账号")
+    if username == ADMIN_USERNAME and banned:
+        raise HTTPException(400, "不能封号初始管理员")
 
     users = load_json(USERS_FILE, [])
     target = next((u for u in users if u["username"] == username), None)
@@ -737,6 +746,8 @@ def ban_user(
 def delete_user(username: str, admin=Depends(require_admin)):
     if username == admin["username"]:
         raise HTTPException(400, "不能删除当前登录的账号")
+    if username == ADMIN_USERNAME:
+        raise HTTPException(400, "不能删除初始管理员")
     users = load_json(USERS_FILE, [])
     target = next((u for u in users if u["username"] == username), None)
     if not target:
