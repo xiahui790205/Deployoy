@@ -76,91 +76,17 @@ ADMIN_USERNAME=myadmin ADMIN_PASSWORD=mysecret python app.py
 - 工作階段：伺服器端隨機 Token + HttpOnly Cookie，有效期 7 天
 - 儲存：本機 JSON 檔案與目錄，無外部資料庫依賴
 
-## Docker 部署（含飛牛 NAS / 群暉 NAS）
+## Docker / NAS 部署
 
-儲存庫用分支區分部署方式：`main` 分支是純網頁版原始碼，**Docker / NAS 相關檔案只放在 `docker` 分支**。部署前請先切換到該分支：
+Docker Compose、飛牛 NAS 與群暉 NAS 的完整部署教學、設定檔（`Dockerfile`、`docker-compose.yml`、`deployly-nas.zip`）僅放在 `docker` 分支，請前往查看：
 
-```bash
-git clone https://github.com/xiahui790205/Deployoy.git
-cd Deployoy
-git checkout docker
-```
+👉 [Docker / NAS 部署教學（docker 分支 README）](https://github.com/xiahui790205/Deployoy/blob/docker/README.md)
 
-該分支包含 `Dockerfile`、`docker-compose.yml`、`.dockerignore`，以及打包好的 `deployly-nas.zip`。
-
-### 方式一：Docker Compose（通用 Linux / 伺服器）
+也可以直接複製該分支：
 
 ```bash
-# 1. 編輯 docker-compose.yml，把 ADMIN_PASSWORD 改成強密碼
-
-# 2. 背景啟動並建置映像檔
-docker compose up -d --build
+git clone -b docker https://github.com/xiahui790205/Deployoy.git
 ```
-
-然後開啟 <http://伺服器IP:3000>。
-
-`docker-compose.yml` 重點：
-
-| 設定項 | 說明 |
-| --- | --- |
-| 連接埠 `3000:3000` | 宿主 3000 對應到容器；如需換連接埠，請同時修改 `ports` 與環境變數 `PORT` |
-| `restart: unless-stopped` | 開機自啟、異常自動重啟 |
-| `./app.py` / `./static` 唯讀掛載 | 更新程式碼後替換檔案並重啟容器即可，無需重建映像檔 |
-| `./data` / `./deployments` 掛載 | 使用者資料與上傳網站持久化儲存在宿主目錄 |
-
-常用指令：
-
-```bash
-docker compose logs -f      # 查看日誌
-docker compose restart      # 重啟
-docker compose down         # 停止並移除容器
-```
-
-### 方式二：飛牛 NAS（fnOS）
-
-1. 在 NAS 上新建資料夾，例如 `/docker/deployly`。
-2. 將 `docker` 分支裡的 `deployly-nas.zip` 上傳並解壓到該資料夾（內含 `app.py`、`static/`、`Dockerfile`、`docker-compose.yml` 等）。
-3. 編輯 `docker-compose.yml`，把 `ADMIN_PASSWORD` 改成強密碼。
-4. 開啟飛牛 NAS 的 **Docker / 容器管理** → **Compose / 專案** → 新增專案，目錄選擇剛才的資料夾，點擊啟動。
-5. 瀏覽器開啟 `http://NAS的IP:3000`。
-
-> 首次啟動會自動建立管理員帳號，請盡快修改預設密碼。`data/` 與 `deployments/` 目錄會在首次啟動時自動產生，用於持久化使用者資料與上傳的網站。
-
-### 方式三：群暉 NAS（Synology DSM）
-
-群暉 DSM 7.x 建議使用 **Container Manager（容器管理器）** 的「專案」功能直接執行 `docker-compose.yml`；DSM 6.x 則使用 **Docker 套件** 搭配 SSH 指令。
-
-**DSM 7.x（Container Manager，圖形介面）**
-
-1. 在 File Station 中新建共用資料夾或目錄，例如 `/docker/deployly`（若已有 `docker` 共用資料夾，直接在其下建立 `deployly` 子目錄）。
-2. 將 `docker` 分支裡的 `deployly-nas.zip` 上傳並解壓到該目錄（內含 `app.py`、`static/`、`Dockerfile`、`docker-compose.yml` 等）。
-3. 用文字編輯器開啟 `docker-compose.yml`，把 `ADMIN_PASSWORD` 改成強密碼；若 3000 連接埠被佔用，可同時把 `ports` 與 `PORT` 改為例如 `3001`。
-4. 開啟 **Container Manager** → **專案** → **新增** → 專案名稱填 `deployly`，路徑選擇剛才的資料夾（需在「前往」中選中含 `docker-compose.yml` 的目錄），點擊**建立**。
-5. 建置完成後專案會自動啟動；若未啟動，點**啟動**。
-6. 瀏覽器開啟 `http://NAS的IP:3000`（若改了連接埠則填對應埠號）。
-
-**DSM 6.x（Docker 套件 + SSH）**
-
-1. 在套件中心安裝 **Docker**，並在 File Station 中把 `deployly-nas.zip` 解壓到 `/volume1/docker/deployly`，編輯 `docker-compose.yml` 修改密碼。
-2. 透過 SSH 登入 NAS，執行：
-
-```bash
-cd /volume1/docker/deployly
-sudo docker compose up -d --build
-```
-
-3. 瀏覽器開啟 `http://NAS的IP:3000`。
-
-**群暉常見問題**
-
-| 問題 | 處理方式 |
-| --- | --- |
-| 容器啟動後無法存取 | 確認 `ports` 中的宿主連接埠未被佔用（DSM 佔用 5000/5001，3000 通常空閒）；查看 Container Manager → 專案 → 日誌 |
-| 提示權限不足 / 無法寫入 `data/` | 在 File Station 中給 `deployly` 目錄賦予 `docker` 使用者群組讀寫權限，或 SSH 執行 `sudo chown -R 1000:1000 /volume1/docker/deployly` |
-| 註冊或上傳後檔案遺失 | 確認 `./data` 與 `./deployments` 已掛載到宿主目錄，不要只依賴容器可寫層 |
-| 想用網域 + HTTPS 存取 | 在 **控制台 → 入口網站 → 反向代理** 中將網域 443 轉發到本機 `http://localhost:3000`，並申請 Let's Encrypt 憑證 |
-
-> 首次啟動會自動建立管理員帳號 `admin`，請盡快修改預設密碼；`demo` 環境變數設為 `true` 時僅管理員可上傳檔案，適合公開演示。
 
 ## 部署到 Cloudflare Workers？
 

@@ -73,91 +73,17 @@ ADMIN_USERNAME=myadmin ADMIN_PASSWORD=mysecret python app.py
 - Session: server-side random token + HttpOnly cookie, 7 days
 - Storage: local JSON files and directories, no external database
 
-## Docker deployment (including Feiniu NAS / Synology NAS)
+## Docker / NAS deployment
 
-The repository uses branches to separate deployment flavors: `main` is the pure web edition, and **all Docker / NAS files live only on the `docker` branch**. Switch to that branch before deploying:
+Full deployment guides for Docker Compose, Feiniu NAS (fnOS) and Synology NAS (DSM), along with the config files (`Dockerfile`, `docker-compose.yml`, `deployly-nas.zip`), live on the `docker` branch:
 
-```bash
-git clone https://github.com/xiahui790205/Deployoy.git
-cd Deployoy
-git checkout docker
-```
+👉 [Docker / NAS deployment guide (docker branch README)](https://github.com/xiahui790205/Deployoy/blob/docker/README.md)
 
-That branch contains `Dockerfile`, `docker-compose.yml`, `.dockerignore`, and a ready-to-use `deployly-nas.zip`.
-
-### Option 1: Docker Compose (generic Linux / server)
+Or clone that branch directly:
 
 ```bash
-# 1. Edit docker-compose.yml and change ADMIN_PASSWORD to a strong password
-
-# 2. Start in the background and build the image
-docker compose up -d --build
+git clone -b docker https://github.com/xiahui790205/Deployoy.git
 ```
-
-Then open <http://SERVER_IP:3000>.
-
-Key points in `docker-compose.yml`:
-
-| Setting | Description |
-| --- | --- |
-| Port `3000:3000` | Host 3000 mapped to the container; to change it, update both `ports` and the `PORT` environment variable |
-| `restart: unless-stopped` | Start on boot and restart automatically on failure |
-| `./app.py` / `./static` read-only mounts | Update code by replacing files and restarting the container — no image rebuild needed |
-| `./data` / `./deployments` mounts | User data and uploaded sites persist on the host |
-
-Common commands:
-
-```bash
-docker compose logs -f      # follow logs
-docker compose restart      # restart
-docker compose down         # stop and remove containers
-```
-
-### Option 2: Feiniu NAS (fnOS)
-
-1. Create a folder on the NAS, for example `/docker/deployly`.
-2. Upload and extract `deployly-nas.zip` from the `docker` branch into that folder (it contains `app.py`, `static/`, `Dockerfile`, `docker-compose.yml`, etc.).
-3. Edit `docker-compose.yml` and change `ADMIN_PASSWORD` to a strong password.
-4. Open the NAS **Docker / Container Manager** → **Compose / Project** → create a new project, pick the folder above, and start it.
-5. Visit `http://NAS_IP:3000` in a browser.
-
-> An admin account is created on first run — change the default password promptly. The `data/` and `deployments/` directories are created automatically on first start to persist user data and uploaded sites.
-
-### Option 3: Synology NAS (DSM)
-
-On DSM 7.x, use **Container Manager** and its Projects feature to run `docker-compose.yml` directly. On DSM 6.x, install the **Docker** package and use SSH commands.
-
-**DSM 7.x (Container Manager, GUI)**
-
-1. In File Station, create a shared folder or subfolder, for example `/docker/deployly` (or a `deployly` folder inside your existing `docker` shared folder).
-2. Upload and extract `deployly-nas.zip` from the `docker` branch into that folder (it contains `app.py`, `static/`, `Dockerfile`, `docker-compose.yml`, etc.).
-3. Open `docker-compose.yml` in a text editor and change `ADMIN_PASSWORD` to a strong password. If port 3000 is already in use, update both `ports` and `PORT` (for example to `3001`).
-4. Open **Container Manager** → **Projects** → **Create** → set the project name to `deployly` and pick the folder containing `docker-compose.yml`, then click **Create**.
-5. The image builds and the project starts automatically; if not, click **Start**.
-6. Visit `http://NAS_IP:3000` in a browser (or the port you chose).
-
-**DSM 6.x (Docker package + SSH)**
-
-1. Install **Docker** from Package Center, extract `deployly-nas.zip` to `/volume1/docker/deployly` via File Station, and edit `docker-compose.yml` to set a strong password.
-2. SSH into the NAS and run:
-
-```bash
-cd /volume1/docker/deployly
-sudo docker compose up -d --build
-```
-
-3. Visit `http://NAS_IP:3000` in a browser.
-
-**Synology troubleshooting**
-
-| Issue | Fix |
-| --- | --- |
-| Cannot reach the container after start | Make sure the host port in `ports` is free (DSM uses 5000/5001; 3000 is usually free); check Container Manager → Projects → Logs |
-| Permission denied / cannot write to `data/` | Grant the `docker` group read/write access to the `deployly` folder in File Station, or run `sudo chown -R 1000:1000 /volume1/docker/deployly` over SSH |
-| Users or uploaded files disappear | Confirm `./data` and `./deployments` are mounted to host directories instead of relying on the container writable layer |
-| Want a domain with HTTPS | In **Control Panel → Portal → Reverse Proxy**, forward domain port 443 to `http://localhost:3000` and issue a Let's Encrypt certificate |
-
-> An admin account `admin` is created on first run — change the default password promptly. Setting the `DEMO=true` environment variable restricts uploads to administrators, which is useful for public demos.
 
 ## Deploying to Cloudflare Workers?
 
