@@ -15,7 +15,7 @@ cd Deployoy
 git checkout docker
 ```
 
-That branch contains `Dockerfile`, `docker-compose.yml`, `.dockerignore`, and a ready-to-use `deployly-nas.zip`.
+That branch contains `Dockerfile`, `docker-compose.yml`, `.dockerignore`, the auto-publish workflow `.github/workflows/docker-publish.yml`, and a ready-to-use `deployly-nas.zip`.
 
 ### Option 1: Docker Compose (generic Linux / server)
 
@@ -90,6 +90,28 @@ sudo docker compose up -d --build
 | Want a domain with HTTPS | In **Control Panel → Portal → Reverse Proxy**, forward domain port 443 to `http://localhost:3000` and issue a Let's Encrypt certificate |
 
 > An admin account `admin` is created on first run — change the default password promptly. Setting the `DEMO=true` environment variable restricts uploads to administrators, which is useful for public demos.
+
+### Publishing to Docker Hub (GitHub Actions auto-build)
+
+The `docker` branch ships `.github/workflows/docker-publish.yml`. Configure it once to automatically build and push the image to Docker Hub, so your NAS can simply pull the image without building locally.
+
+1. Create an account and a repository `<your-username>/deployly` on [Docker Hub](https://hub.docker.com), then generate a Read & Write **Access Token** under **Account Settings → Security → New Access Token**.
+2. In the GitHub repository, go to **Settings → Secrets and variables → Actions → New repository secret** and add:
+   - `DOCKERHUB_USERNAME`: your Docker Hub username
+   - `DOCKERHUB_TOKEN`: the Access Token from step 1
+3. Push any commit to the `docker` branch to trigger a build. You can also trigger it manually under **Actions → Publish Docker image to Docker Hub → Run workflow**, or push a `v*` tag to publish a version.
+
+Image tags: pushes to `docker` and manual runs update `<username>/deployly:latest` plus `sha-<short>`; pushing a tag like `v1.0.0` creates `<username>/deployly:v1.0.0`.
+
+**Use the published image**: replace `build: .` in `docker-compose.yml` with `image: <your-username>/deployly:latest` and keep the `data/` and `deployments/` mounts:
+
+```bash
+docker run -d -p 3000:3000 -e ADMIN_PASSWORD='change-me-to-a-strong-password' \
+  -v "$PWD/data:/app/data" -v "$PWD/deployments:/app/deployments" \
+  <your-username>/deployly:latest
+```
+
+> The image already contains `app.py` and `static/` and runs standalone. If you keep the read-only `./app.py` and `./static` mounts in compose, you can still swap code and restart the container without rebuilding the image.
 
 ## Deploying to Cloudflare Workers?
 

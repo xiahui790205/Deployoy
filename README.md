@@ -16,7 +16,7 @@ cd Deployoy
 git checkout docker
 ```
 
-该分支包含 `Dockerfile`、`docker-compose.yml`、`.dockerignore`，以及打包好的 `deployly-nas.zip`。
+该分支包含 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、自动发布工作流 `.github/workflows/docker-publish.yml`，以及打包好的 `deployly-nas.zip`。
 
 ### 方式一：Docker Compose（通用 Linux / 服务器）
 
@@ -91,6 +91,28 @@ sudo docker compose up -d --build
 | 想用域名 + HTTPS 访问 | 在 **控制面板 → 门户 → 反向代理** 中将域名 443 转发到本机 `http://localhost:3000`，并申请 Let's Encrypt 证书 |
 
 > 首次启动会自动创建管理员账号 `admin`，请及时修改默认密码；`demo` 环境变量设为 `true` 时仅管理员可上传文件，适合公开演示。
+
+### 发布到 Docker Hub（GitHub Actions 自动构建）
+
+`docker` 分支自带 `.github/workflows/docker-publish.yml`，配置一次即可自动构建并推送镜像到 Docker Hub，之后在 NAS 上直接拉取镜像、无需本地构建。
+
+1. 在 [Docker Hub](https://hub.docker.com) 注册账号并创建仓库 `<你的用户名>/deployly`；到 **Account Settings → Security → New Access Token** 生成具备 Read & Write 权限的 Access Token。
+2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 添加：
+   - `DOCKERHUB_USERNAME`：Docker Hub 用户名
+   - `DOCKERHUB_TOKEN`：上一步生成的 Access Token
+3. 向 `docker` 分支推送提交即自动构建；也可在 **Actions → Publish Docker image to Docker Hub → Run workflow** 手动触发，或推送 `v*` 标签发布版本。
+
+镜像标签规则：推送到 `docker` 分支或手动触发会更新 `<用户名>/deployly:latest` 与 `sha-<短哈希>`；推送 `v1.0.0` 等标签会生成 `<用户名>/deployly:v1.0.0`。
+
+**用已发布的镜像部署**：把 `docker-compose.yml` 里的 `build: .` 改为 `image: <你的Docker用户名>/deployly:latest`，保留 `data/`、`deployments/` 挂载即可：
+
+```bash
+docker run -d -p 3000:3000 -e ADMIN_PASSWORD='请改成强密码' \
+  -v "$PWD/data:/app/data" -v "$PWD/deployments:/app/deployments" \
+  <你的Docker用户名>/deployly:latest
+```
+
+> 镜像已包含 `app.py` 与 `static/`，可独立运行；compose 中保留 `./app.py`、`./static` 只读挂载时，仍可在不重建镜像的情况下直接替换代码并重启容器。
 
 ## 部署到 Cloudflare Workers？
 

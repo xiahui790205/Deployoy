@@ -16,7 +16,7 @@ cd Deployoy
 git checkout docker
 ```
 
-該分支包含 `Dockerfile`、`docker-compose.yml`、`.dockerignore`，以及打包好的 `deployly-nas.zip`。
+該分支包含 `Dockerfile`、`docker-compose.yml`、`.dockerignore`、自動發布工作流 `.github/workflows/docker-publish.yml`，以及打包好的 `deployly-nas.zip`。
 
 ### 方式一：Docker Compose（通用 Linux / 伺服器）
 
@@ -91,6 +91,28 @@ sudo docker compose up -d --build
 | 想用網域 + HTTPS 存取 | 在 **控制台 → 入口網站 → 反向代理** 中將網域 443 轉發到本機 `http://localhost:3000`，並申請 Let's Encrypt 憑證 |
 
 > 首次啟動會自動建立管理員帳號 `admin`，請盡快修改預設密碼；`demo` 環境變數設為 `true` 時僅管理員可上傳檔案，適合公開演示。
+
+### 發布到 Docker Hub（GitHub Actions 自動建置）
+
+`docker` 分支內附 `.github/workflows/docker-publish.yml`，設定一次即可自動建置並推送映像檔到 Docker Hub，之後在 NAS 上直接拉取映像檔，不必再本機建置。
+
+1. 在 [Docker Hub](https://hub.docker.com) 註冊帳號並建立儲存庫 `<你的使用者名稱>/deployly`；到 **Account Settings → Security → New Access Token** 產生具備 Read & Write 權限的 Access Token。
+2. 在 GitHub 儲存庫 **Settings → Secrets and variables → Actions → New repository secret** 新增：
+   - `DOCKERHUB_USERNAME`：Docker Hub 使用者名稱
+   - `DOCKERHUB_TOKEN`：上一步產生的 Access Token
+3. 推送提交到 `docker` 分支即自動建置；也可在 **Actions → Publish Docker image to Docker Hub → Run workflow** 手動觸發，或推送 `v*` 標籤發布版本。
+
+映像檔標籤規則：推送到 `docker` 分支或手動觸發會更新 `<使用者名稱>/deployly:latest` 與 `sha-<短雜湊>`；推送 `v1.0.0` 等標籤會產生 `<使用者名稱>/deployly:v1.0.0`。
+
+**使用已發布的映像檔**：將 `docker-compose.yml` 中的 `build: .` 改成 `image: <你的Docker使用者名稱>/deployly:latest`，並保留 `data/`、`deployments/` 掛載即可：
+
+```bash
+docker run -d -p 3000:3000 -e ADMIN_PASSWORD='請改成強密碼' \
+  -v "$PWD/data:/app/data" -v "$PWD/deployments:/app/deployments" \
+  <你的Docker使用者名稱>/deployly:latest
+```
+
+> 映像檔已包含 `app.py` 與 `static/`，可獨立運行；若 compose 仍保留 `./app.py`、`./static` 唯讀掛載，也能在不重建映像檔的情況下直接替換程式碼並重啟容器。
 
 ## 部署到 Cloudflare Workers？
 
